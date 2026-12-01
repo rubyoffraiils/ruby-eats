@@ -5,9 +5,9 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FoodIcon, tintFor } from "@/components/FoodIcon";
 import { statusLabel } from "@/components/IdeaRow";
-import { deleteIdea, errorText, getIdea, getPantry, markMadeAgain, photoUrls } from "@/lib/data";
+import { deleteIdea, errorText, getIdea, getPantry, listFolders, markMadeAgain, photoUrls } from "@/lib/data";
 import { inPantry } from "@/lib/ingredients";
-import type { Idea } from "@/lib/types";
+import type { Folder, Idea } from "@/lib/types";
 
 export function IdeaDetail() {
   const { id } = useParams<{ id: string }>();
@@ -15,6 +15,7 @@ export function IdeaDetail() {
   const [idea, setIdea] = useState<Idea | null | undefined>(undefined);
   const [photo, setPhoto] = useState<string | undefined>();
   const [pantry, setPantry] = useState<string[]>([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -23,11 +24,12 @@ export function IdeaDetail() {
     let cancelled = false;
     (async () => {
       try {
-        const [found, items] = await Promise.all([getIdea(id), getPantry()]);
+        const [found, items, folderList] = await Promise.all([getIdea(id), getPantry(), listFolders()]);
         const urls = found?.photo_path ? await photoUrls([found.photo_path]) : {};
         if (cancelled) return;
         setIdea(found);
         setPantry(items);
+        setFolders(folderList);
         setPhoto(found?.photo_path ? urls[found.photo_path] : undefined);
       } catch (err) {
         if (!cancelled) setError(errorText(err));
@@ -92,6 +94,17 @@ export function IdeaDetail() {
           )}
         </div>
         <h1 className="mx-1 text-[26px] font-bold leading-[1.1]">{idea.name}</h1>
+        {idea.folder_ids.length > 0 && (
+          <div className="mx-1 -mt-1 flex flex-wrap gap-1.5">
+            {folders
+              .filter((f) => idea.folder_ids.includes(f.id))
+              .map((f) => (
+                <span key={f.id} className="rounded-full border-[1.3px] border-ink bg-paper px-2.5 py-0.5 text-xs font-semibold">
+                  {f.name}
+                </span>
+              ))}
+          </div>
+        )}
         <div className="flex flex-col gap-2 rounded-[14px] border-[1.3px] border-ink bg-paper px-3.5 py-3">
           <span className="text-[13px] font-bold">ingredients</span>
           {idea.ingredients.length === 0 ? (

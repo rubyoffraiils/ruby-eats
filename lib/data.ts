@@ -30,19 +30,23 @@ async function userId(): Promise<string> {
   return id;
 }
 
+function withDefaults(row: Record<string, unknown>): Idea {
+  return { ...row, folder_ids: (row.folder_ids as string[] | null) ?? [] } as Idea;
+}
+
 export async function listIdeas(): Promise<Idea[]> {
   const { data, error } = await supabase()
     .from("ideas")
     .select("*")
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []) as Idea[];
+  return (data ?? []).map(withDefaults);
 }
 
 export async function getIdea(id: string): Promise<Idea | null> {
   const { data, error } = await supabase().from("ideas").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
-  return data as Idea | null;
+  return data ? withDefaults(data) : null;
 }
 
 /** Signed links for private photos, keyed by storage path. */
@@ -156,7 +160,7 @@ export async function markMadeAgain(idea: Idea): Promise<Idea> {
     .select("*")
     .single();
   if (error) throw error;
-  return data as Idea;
+  return withDefaults(data);
 }
 
 export async function deleteIdea(idea: Idea): Promise<void> {
@@ -192,7 +196,7 @@ export async function listFolders(): Promise<Folder[]> {
 
 function folderError(err: unknown, name: string): Error {
   if (err && typeof err === "object" && "code" in err && (err as { code: string }).code === "23505") {
-    return new Error(`you already have a folder called "${name}"`);
+    return new Error(`you already have a tab called "${name}"`);
   }
   return err instanceof Error ? err : new Error(errorText(err));
 }

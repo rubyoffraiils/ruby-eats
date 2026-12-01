@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BottomNav } from "@/components/BottomNav";
+import { TabRow } from "@/components/TabRow";
 import { IdeaRow } from "@/components/IdeaRow";
 import { signOut } from "@/components/AuthGate";
 import { matchesQuery, splitQuery } from "@/lib/ingredients";
@@ -11,22 +12,27 @@ import { useKitchen } from "@/lib/useIdeas";
 type Filter = "all" | "made" | "try";
 
 export function HomeScreen() {
-  const { ideas, urls, loading, error } = useKitchen();
+  const { ideas, urls, folders, loading, error } = useKitchen();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [folder, setFolder] = useState("all");
+  // a folder deleted somewhere else falls back to "all"
+  const activeFolder = folder === "all" || folders.some((f) => f.id === folder) ? folder : "all";
+  const folderName = folders.find((f) => f.id === activeFolder)?.name;
 
   const terms = useMemo(() => splitQuery(query), [query]);
 
   const results = useMemo(() => {
     return ideas.filter((idea) => {
       if (filter !== "all" && idea.status !== filter) return false;
+      if (activeFolder !== "all" && !idea.folder_ids.includes(activeFolder)) return false;
       if (terms.length === 0) return true;
       // every typed ingredient has to show up (in the ingredients or the name)
       return terms.every(
         (t) => idea.ingredients.some((ing) => matchesQuery(ing, t)) || matchesQuery(idea.name, t),
       );
     });
-  }, [ideas, terms, filter]);
+  }, [ideas, terms, filter, activeFolder]);
 
   const highlight = (ing: string) => terms.some((t) => matchesQuery(ing, t));
 
@@ -73,7 +79,9 @@ export function HomeScreen() {
         )}
       </label>
 
-      <div className="mt-3.5 flex gap-[18px] text-[15px]">
+      <TabRow folders={folders} ideas={ideas} selected={activeFolder} onSelect={setFolder} />
+
+      <div className="mt-2 flex gap-[18px] text-[15px]">
         <span className="underline-mark flex min-h-10 items-center font-bold">by ingredient</span>
         <Link href="/pantry" className="flex min-h-10 items-center font-semibold text-muted">
           from my pantry
@@ -83,12 +91,10 @@ export function HomeScreen() {
       <div className="mt-3.5 flex items-center justify-between gap-3">
         <span className="min-w-0 truncate text-sm font-bold">
           {terms.length > 0
-            ? `${results.length} idea${results.length === 1 ? "" : "s"} with ${terms.join(" + ")}`
-            : filter === "all"
-              ? "all ideas"
-              : filter === "made"
-                ? "made it"
-                : "want to try"}
+            ? `${results.length} idea${results.length === 1 ? "" : "s"} with ${terms.join(" + ")}${folderName ? ` in ${folderName}` : ""}`
+            : `${folderName ?? (filter === "all" ? "all ideas" : "")}${folderName && filter !== "all" ? " · " : ""}${
+                filter === "made" ? "made it" : filter === "try" ? "want to try" : ""
+              }`}
         </span>
         <div className="flex flex-none gap-1.5 whitespace-nowrap text-[13px] font-semibold">
           {(["all", "made", "try"] as const).map((f) => (
@@ -112,11 +118,13 @@ export function HomeScreen() {
           <p className="py-8 text-sm font-semibold text-bad">{error}</p>
         ) : ideas.length === 0 ? (
           <Empty title="your recipe box is empty" body="add the first thing you love to make (or want to try)." />
+        ) : results.length === 0 && folderName && terms.length === 0 && filter === "all" ? (
+          <Empty title={`nothing in ${folderName} yet`} body="open a recipe, tap edit, and file it under this tab." />
         ) : results.length === 0 ? (
           <Empty
             title={
               terms.length
-                ? `no ${filter === "made" ? "made-it " : filter === "try" ? "to-try " : ""}ideas with ${terms.join(" + ")} yet`
+                ? `no ${filter === "made" ? "made-it " : filter === "try" ? "to-try " : ""}ideas with ${terms.join(" + ")}${folderName ? ` in ${folderName}` : ""} yet`
                 : "nothing here yet"
             }
             body="maybe it's time for a new one?"

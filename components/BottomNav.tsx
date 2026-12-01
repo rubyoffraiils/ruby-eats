@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export function BottomNav({ active }: { active: "ideas" | "pantry" }) {
+export function BottomNav({ active }: { active?: "ideas" | "pantry" }) {
   return (
     <>
       {/* keeps page content clear of the nav */}

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { FoodIcon, ICON_KEYS, type IconKey } from "@/components/FoodIcon";
-import { errorText, saveIdea } from "@/lib/data";
+import { createFolder, errorText, listFolders, saveIdea } from "@/lib/data";
 import { addTags, normalize, pullIngredients } from "@/lib/ingredients";
-import type { Idea, Status } from "@/lib/types";
+import type { Folder, Idea, Status } from "@/lib/types";
 
 export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initialPhotoUrl?: string }) {
   const router = useRouter();
@@ -22,9 +22,55 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
   const [preview, setPreview] = useState<string | undefined>(initialPhotoUrl);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [pulled, setPulled] = useState<string[]>([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [folderIds, setFolderIds] = useState<string[]>(initial?.folder_ids ?? []);
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  const [allTabs, setAllTabs] = useState(false);
+  const [tabQuery, setTabQuery] = useState("");
   const [busy, setBusy] = useState<string | false>(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // Load folders every time the form is shown (they can change on the home screen).
+  useEffect(() => {
+    let cancelled = false;
+    listFolders()
+      .then((list) => {
+        if (!cancelled) setFolders(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function toggleFolder(id: string) {
+    setFolderIds((ids) => (ids.includes(id) ? ids.filter((f) => f !== id) : [...ids, id]));
+  }
+
+  async function addFolder(e: FormEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    const name = newFolder?.trim();
+    if (!name) return setNewFolder(null);
+    try {
+      const folder = await createFolder(name);
+      setFolders((list) => [...list, folder]);
+      setFolderIds((ids) => [...ids, folder.id]);
+      setNewFolder(null);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  // Tabs you've ticked come first; the rest stay tucked behind "+ more" until asked for.
+  const sortedTabs = [...folders].sort(
+    (a, b) => Number(folderIds.includes(b.id)) - Number(folderIds.includes(a.id)) || a.name.localeCompare(b.name),
+  );
+  const visibleTabs = allTabs
+    ? sortedTabs.filter((f) => !tabQuery.trim() || f.name.includes(tabQuery.trim().toLowerCase()))
+    : sortedTabs.slice(0, Math.max(6, folderIds.length));
+  const hiddenTabs = folders.length - (allTabs ? folders.length : visibleTabs.length);
 
   // Free the local preview link when it's replaced.
   useEffect(() => {
@@ -47,6 +93,10 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
     setPreview(initialPhotoUrl);
     setRemovePhoto(false);
     setPulled([]);
+    setFolderIds(initial?.folder_ids ?? []);
+    setNewFolder(null);
+    setAllTabs(false);
+    setTabQuery("");
     setBusy(false);
     setError(null);
     if (fileInput.current) fileInput.current.value = "";
@@ -105,7 +155,7 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
     try {
       const finalIngredients = draft.trim() ? addTags(ingredients, draft) : ingredients;
       const id = await saveIdea(
-        { name, icon, status, ingredients: finalIngredients, note, recipe, source_url: sourceUrl },
+        { name, icon, status, ingredients: finalIngredients, note, recipe, source_url: sourceUrl, folder_ids: folderIds },
         { id: initial?.id, photo, removePhoto, oldPhotoPath: initial?.photo_path ?? null, onStep: setBusy },
       );
       reset();
@@ -206,6 +256,84 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
               {s === "made" ? "made it" : "want to try"}
             </button>
           ))}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="flex items-baseline justify-between text-[13px] font-bold">
+            file under <span className="text-xs font-medium text-muted">optional · recipe box tabs</span>
+          </span>
+          {allTabs && folders.length > 10 && (
+            <input
+              value={tabQuery}
+              onChange={(e) => setTabQuery(e.target.value)}
+              placeholder="find a tab"
+              aria-label="Find a tab"
+              className="h-9 border-b-[1.3px] border-ink bg-transparent text-base outline-none placeholder:text-sm placeholder:text-muted"
+            />
+          )}
+          <div className="flex flex-wrap gap-1.5">
+            {visibleTabs.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => toggleFolder(f.id)}
+                aria-pressed={folderIds.includes(f.id)}
+                className={`flex h-[30px] items-center rounded-full border-[1.3px] px-3 text-[13px] font-semibold ${
+                  folderIds.includes(f.id) ? "border-ink bg-pink" : "border-line bg-paper text-muted"
+                }`}
+              >
+                {f.name}
+              </button>
+            ))}
+            {newFolder !== null ? (
+              <input
+                autoFocus
+                value={newFolder}
+                onChange={(e) => setNewFolder(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addFolder(e);
+                  if (e.key === "Escape") setNewFolder(null);
+                }}
+                onBlur={() => !newFolder.trim() && setNewFolder(null)}
+                placeholder="tab name"
+                maxLength={40}
+                enterKeyHint="done"
+                aria-label="New tab name"
+                className="h-[30px] w-32 rounded-full border-[1.3px] border-dashed border-ink bg-transparent px-2.5 text-base font-semibold outline-none placeholder:text-[13px] placeholder:text-muted"
+              />
+            ) : (
+              <>
+                {hiddenTabs > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAllTabs(true)}
+                    className="flex h-[30px] items-center rounded-full border-[1.3px] border-ink bg-paper px-3 text-[13px] font-semibold"
+                  >
+                    +{hiddenTabs} more
+                  </button>
+                )}
+                {allTabs && folders.length > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllTabs(false);
+                      setTabQuery("");
+                    }}
+                    className="flex h-[30px] items-center px-2 text-[13px] font-semibold text-muted underline"
+                  >
+                    show less
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setNewFolder("")}
+                  className="flex h-[30px] items-center rounded-full border-[1.3px] border-dashed border-ink px-3 text-[13px] font-semibold"
+                >
+                  + new tab
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col gap-2">
