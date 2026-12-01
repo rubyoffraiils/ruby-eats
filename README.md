@@ -3,9 +3,9 @@
 i made this so i would stop ordering takeout
 
 <p align="center">
-  <img src="docs/screens.png" alt="ruby eats: search by ingredient, recipe box folders, recipe card and pantry screens" width="100%">
+  <img src="docs/screens.png" alt="ruby eats: search by ingredient, add your own recipe, recipe box folders, recipe card and pantry screens" width="100%">
 </p>
 
 
 
-type an ingredient you have and see every recipe that uses it, keep a running pantry to see what you can make right now, and save the things you've made (with photos) or want to try in folders like breakfast or dessert.
+type an ingredient you have and see every recipe you've saved that uses it. add your own recipes and ideas (with photos), sort them into folders like breakfast or dessert, and keep a running pantry to see what you can make right now.
