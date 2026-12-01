@@ -260,14 +260,14 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
 
         <div className="flex flex-col gap-2">
           <span className="flex items-baseline justify-between text-[13px] font-bold">
-            file under <span className="text-xs font-medium text-muted">optional · recipe box tabs</span>
+            file under <span className="text-xs font-medium text-muted">optional · pick any folders</span>
           </span>
           {allTabs && folders.length > 10 && (
             <input
               value={tabQuery}
               onChange={(e) => setTabQuery(e.target.value)}
-              placeholder="find a tab"
-              aria-label="Find a tab"
+              placeholder="find a folder"
+              aria-label="Find a folder"
               className="h-9 border-b-[1.3px] border-ink bg-transparent text-base outline-none placeholder:text-sm placeholder:text-muted"
             />
           )}
@@ -295,10 +295,10 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
                   if (e.key === "Escape") setNewFolder(null);
                 }}
                 onBlur={() => !newFolder.trim() && setNewFolder(null)}
-                placeholder="tab name"
+                placeholder="folder name"
                 maxLength={40}
                 enterKeyHint="done"
-                aria-label="New tab name"
+                aria-label="New folder name"
                 className="h-[30px] w-32 rounded-full border-[1.3px] border-dashed border-ink bg-transparent px-2.5 text-base font-semibold outline-none placeholder:text-[13px] placeholder:text-muted"
               />
             ) : (
@@ -329,7 +329,7 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
                   onClick={() => setNewFolder("")}
                   className="flex h-[30px] items-center rounded-full border-[1.3px] border-dashed border-ink px-3 text-[13px] font-semibold"
                 >
-                  + new tab
+                  + new folder
                 </button>
               </>
             )}

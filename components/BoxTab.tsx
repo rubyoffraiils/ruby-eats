@@ -9,7 +9,7 @@ import { IdeaRow } from "@/components/IdeaRow";
 import { deleteFolder, errorText, renameFolder } from "@/lib/data";
 import { useKitchen } from "@/lib/useIdeas";
 
-/** One recipe-box tab: its recipes, plus rename and delete. */
+/** One folder in the recipe box: its recipes, plus rename and delete. */
 export function BoxTab() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -68,7 +68,7 @@ export function BoxTab() {
       ) : error ? (
         <p className="py-10 text-sm font-semibold text-bad">{error}</p>
       ) : !folder ? (
-        <p className="py-10 text-center text-sm text-muted">this tab isn&apos;t in your box anymore.</p>
+        <p className="py-10 text-center text-sm text-muted">this folder isn&apos;t in your recipe box anymore.</p>
       ) : (
         <>
           <div className="mt-3">
@@ -89,7 +89,7 @@ export function BoxTab() {
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={40}
-                  aria-label="Tab name"
+                  aria-label="Folder name"
                   className="h-8 w-40 border-b-[1.3px] border-ink bg-transparent text-base outline-none"
                 />
                 <button type="submit" disabled={busy} className="min-h-8 underline">
@@ -101,7 +101,7 @@ export function BoxTab() {
               </form>
             ) : mode === "delete" ? (
               <>
-                <span>delete the &ldquo;{folder.name}&rdquo; tab? recipes stay.</span>
+                <span>delete the &ldquo;{folder.name}&rdquo; folder? recipes stay.</span>
                 <button type="button" onClick={remove} disabled={busy} className="min-h-8 text-bad underline">
                   delete
                 </button>
@@ -133,7 +133,7 @@ export function BoxTab() {
                   }}
                   className="min-h-8 text-muted underline"
                 >
-                  delete tab
+                  delete folder
                 </button>
               </>
             )}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Folder, Idea } from "@/lib/types";
 
-/** Home screen: "everything" plus your 4 fullest recipe-box tabs, and a way into the whole box. */
+/** Home screen: "everything" plus your 4 fullest folders, and a way into the recipe box. */
 export function TabRow({
   folders,
   ideas,
@@ -40,7 +40,7 @@ export function TabRow({
         </button>
       ))}
       <Link href="/box" className={`${chip} border-dashed border-ink`}>
-        {folders.length === 0 ? "+ start a recipe box" : "recipe box →"}
+        {folders.length === 0 ? "+ add a folder" : "recipe box →"}
       </Link>
     </div>
   );

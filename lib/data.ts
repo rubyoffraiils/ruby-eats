@@ -196,7 +196,7 @@ export async function listFolders(): Promise<Folder[]> {
 
 function folderError(err: unknown, name: string): Error {
   if (err && typeof err === "object" && "code" in err && (err as { code: string }).code === "23505") {
-    return new Error(`you already have a tab called "${name}"`);
+    return new Error(`you already have a folder called "${name}"`);
   }
   return err instanceof Error ? err : new Error(errorText(err));
 }

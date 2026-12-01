@@ -8,7 +8,7 @@ import { Thumb } from "@/components/IdeaRow";
 import { createFolder, errorText } from "@/lib/data";
 import { useKitchen } from "@/lib/useIdeas";
 
-/** "my recipe box": every tab as a little index card, plus a card to make a new one. */
+/** "my recipe box": every folder as a little card with a tab, plus a card to make a new one. */
 export function BoxScreen() {
   const { ideas, urls, folders, loading, error, reload } = useKitchen();
   const [query, setQuery] = useState("");
@@ -51,7 +51,7 @@ export function BoxScreen() {
       </Link>
       <h1 className="mt-1 text-[30px] font-bold leading-[1.05]">my recipe box</h1>
       <p className="mt-1.5 text-[13px] text-muted">
-        {folders.length} tab{folders.length === 1 ? "" : "s"} · {filed} recipe{filed === 1 ? "" : "s"} filed
+        {folders.length} folder{folders.length === 1 ? "" : "s"} · {filed} recipe{filed === 1 ? "" : "s"} filed
       </p>
 
       {folders.length > 8 && (
@@ -63,8 +63,8 @@ export function BoxScreen() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="find a tab"
-            aria-label="Find a tab"
+            placeholder="find a folder"
+            aria-label="Find a folder"
             className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:font-medium placeholder:text-muted/70"
           />
         </label>
@@ -115,10 +115,10 @@ export function BoxScreen() {
                     autoFocus
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder="tab name"
+                    placeholder="folder name"
                     maxLength={40}
                     enterKeyHint="done"
-                    aria-label="New tab name"
+                    aria-label="New folder name"
                     className="h-9 border-b-[1.3px] border-ink bg-transparent text-base font-semibold outline-none placeholder:text-muted"
                   />
                   <span className="flex gap-3 text-[13px] font-semibold">
@@ -146,7 +146,7 @@ export function BoxScreen() {
                   }}
                   className="flex min-h-[108px] w-full items-center justify-center rounded-[14px] border-[1.3px] border-dashed border-ink text-sm font-bold"
                 >
-                  + new tab
+                  + new folder
                 </button>
               )}
             </div>
@@ -155,7 +155,7 @@ export function BoxScreen() {
       )}
 
       {formError && <p className="mt-3 text-sm font-semibold text-bad">{formError}</p>}
-      {query && cards.length === 0 && <p className="mt-6 text-center text-sm text-muted">no tab called &ldquo;{query}&rdquo;</p>}
+      {query && cards.length === 0 && <p className="mt-6 text-center text-sm text-muted">no folder called &ldquo;{query}&rdquo;</p>}
 
       <BottomNav />
     </main>

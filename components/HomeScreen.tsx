@@ -119,7 +119,7 @@ export function HomeScreen() {
         ) : ideas.length === 0 ? (
           <Empty title="your recipe box is empty" body="add the first thing you love to make (or want to try)." />
         ) : results.length === 0 && folderName && terms.length === 0 && filter === "all" ? (
-          <Empty title={`nothing in ${folderName} yet`} body="open a recipe, tap edit, and file it under this tab." />
+          <Empty title={`nothing in ${folderName} yet`} body="open a recipe, tap edit, and file it under this folder." />
         ) : results.length === 0 ? (
           <Empty
             title={
