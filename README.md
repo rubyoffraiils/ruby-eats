@@ -3,7 +3,7 @@
 i made this so i would stop ordering takeout
 
 <p align="center">
-  <img src="docs/app-screens.png" alt="ruby eats: search by ingredient, add your own recipe, gallery view, recipe box folders, recipe card and pantry shelves" width="100%">
+  <img src="docs/readme-screens.png" alt="ruby eats: search by ingredient, add your own recipe, recipe box folders, recipe card and pantry shelves" width="100%">
 </p>
 
 
