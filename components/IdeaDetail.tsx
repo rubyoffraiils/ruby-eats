@@ -78,7 +78,7 @@ export function IdeaDetail() {
       <article className="flex flex-col gap-3 rounded-[22px] border-[1.3px] border-ink bg-pink px-3 pb-3.5 pt-3">
         <div className="flex justify-between px-1 text-sm font-semibold">
           <span>{idea.status === "made" ? "made it" : "want to try"}</span>
-          <span>{statusLabel(idea)}</span>
+          {idea.status === "made" && <span>{statusLabel(idea)}</span>}
         </div>
         <div
           className="flex h-[230px] items-center justify-center overflow-hidden rounded-[14px] border-[1.3px] border-ink"

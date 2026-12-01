@@ -1,10 +1,30 @@
 import { supabase } from "@/lib/supabase";
-import type { Idea, IdeaInput } from "@/lib/types";
+import type { Folder, Idea, IdeaInput } from "@/lib/types";
 
 const BUCKET = "photos";
 
+/** Never let a step hang forever: give up with a clear message after `ms`. */
+function withTimeout<T>(work: PromiseLike<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${what} took too long. Check your connection and try again.`)),
+      ms,
+    );
+    Promise.resolve(work).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 async function userId(): Promise<string> {
-  const { data } = await supabase().auth.getSession();
+  const { data } = await withTimeout(supabase().auth.getSession(), 10_000, "Checking your sign-in");
   const id = data.session?.user.id;
   if (!id) throw new Error("You're signed out. Sign in again to keep going.");
   return id;
@@ -56,22 +76,35 @@ async function shrinkPhoto(file: File): Promise<Blob> {
 
 async function uploadPhoto(file: File): Promise<string> {
   const uid = await userId();
-  const blob = await shrinkPhoto(file);
+  const blob = await withTimeout(shrinkPhoto(file), 15_000, "Preparing your photo");
   const path = `${uid}/${crypto.randomUUID()}.jpg`;
-  const { error } = await supabase()
-    .storage.from(BUCKET)
-    .upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  const { error } = await withTimeout(
+    supabase().storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false }),
+    45_000,
+    "Uploading your photo",
+  );
   if (error) throw error;
   return path;
 }
 
 export async function saveIdea(
   input: IdeaInput,
-  options: { id?: string; photo?: File | null; removePhoto?: boolean; oldPhotoPath?: string | null },
+  options: {
+    id?: string;
+    photo?: File | null;
+    removePhoto?: boolean;
+    oldPhotoPath?: string | null;
+    onStep?: (step: string) => void;
+  },
 ): Promise<string> {
   let photo_path: string | null | undefined = undefined;
-  if (options.photo) photo_path = await uploadPhoto(options.photo);
-  else if (options.removePhoto) photo_path = null;
+  if (options.photo) {
+    options.onStep?.("uploading photo…");
+    photo_path = await uploadPhoto(options.photo);
+  } else if (options.removePhoto) {
+    photo_path = null;
+  }
+  options.onStep?.("saving…");
 
   const row = {
     name: input.name.trim(),
@@ -81,29 +114,36 @@ export async function saveIdea(
     note: input.note.trim() || null,
     recipe: input.recipe.trim() || null,
     source_url: input.source_url.trim() || null,
+    folder_ids: input.folder_ids,
     ...(photo_path !== undefined ? { photo_path } : {}),
   };
 
   let id = options.id;
   if (id) {
-    const { error } = await supabase()
-      .from("ideas")
-      .update({ ...row, updated_at: new Date().toISOString() })
-      .eq("id", id);
+    const { error } = await withTimeout(
+      supabase().from("ideas").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id),
+      20_000,
+      "Saving",
+    );
     if (error) throw error;
   } else {
-    const { data, error } = await supabase()
-      .from("ideas")
-      .insert({ ...row, times_made: input.status === "made" ? 1 : 0 })
-      .select("id")
-      .single();
+    const { data, error } = await withTimeout(
+      supabase()
+        .from("ideas")
+        .insert({ ...row, times_made: input.status === "made" ? 1 : 0 })
+        .select("id")
+        .single(),
+      20_000,
+      "Saving",
+    );
     if (error) throw error;
     id = data.id as string;
   }
 
   // Tidy up the old photo once the new one is saved (best effort).
   if (photo_path !== undefined && options.oldPhotoPath && options.oldPhotoPath !== photo_path) {
-    await supabase().storage.from(BUCKET).remove([options.oldPhotoPath]);
+    // don't block the save on cleanup
+    void supabase().storage.from(BUCKET).remove([options.oldPhotoPath]);
   }
   return id;
 }
@@ -136,6 +176,50 @@ export async function savePantry(items: string[]): Promise<void> {
   const { error } = await supabase()
     .from("pantry")
     .upsert({ user_id: uid, items, updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+
+// ── folders ──────────────────────────────────────────────────────────────────
+
+export async function listFolders(): Promise<Folder[]> {
+  const { data, error } = await supabase()
+    .from("folders")
+    .select("id, name, created_at")
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as Folder[];
+}
+
+function folderError(err: unknown, name: string): Error {
+  if (err && typeof err === "object" && "code" in err && (err as { code: string }).code === "23505") {
+    return new Error(`you already have a folder called "${name}"`);
+  }
+  return err instanceof Error ? err : new Error(errorText(err));
+}
+
+export async function createFolder(name: string): Promise<Folder> {
+  const clean = name.trim().toLowerCase().slice(0, 40);
+  const { data, error } = await supabase().from("folders").insert({ name: clean }).select("id, name, created_at").single();
+  if (error) throw folderError(error, clean);
+  return data as Folder;
+}
+
+export async function renameFolder(id: string, name: string): Promise<void> {
+  const clean = name.trim().toLowerCase().slice(0, 40);
+  const { error } = await supabase().from("folders").update({ name: clean }).eq("id", id);
+  if (error) throw folderError(error, clean);
+}
+
+/** Deletes the folder only; the recipes in it stay. */
+export async function deleteFolder(id: string, ideas: Idea[]): Promise<void> {
+  for (const idea of ideas.filter((i) => i.folder_ids.includes(id))) {
+    const { error } = await supabase()
+      .from("ideas")
+      .update({ folder_ids: idea.folder_ids.filter((f) => f !== id) })
+      .eq("id", idea.id);
+    if (error) throw error;
+  }
+  const { error } = await supabase().from("folders").delete().eq("id", id);
   if (error) throw error;
 }
 

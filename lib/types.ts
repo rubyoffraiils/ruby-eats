@@ -14,6 +14,7 @@ export type Idea = {
   note: string | null;
   recipe: string | null;
   source_url: string | null;
+  folder_ids: string[];
   created_at: string;
   updated_at: string;
 };
@@ -26,4 +27,11 @@ export type IdeaInput = {
   note: string;
   recipe: string;
   source_url: string;
+  folder_ids: string[];
+};
+
+export type Folder = {
+  id: string;
+  name: string;
+  created_at: string;
 };

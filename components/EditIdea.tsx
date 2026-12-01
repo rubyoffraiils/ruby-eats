@@ -30,5 +30,6 @@ export function EditIdea() {
   if (error) return <p className="px-6 py-16 text-sm font-semibold text-bad">{error}</p>;
   if (!loaded) return <p className="py-16 text-center text-sm text-muted">opening the card…</p>;
   if (!loaded.idea) return <p className="py-16 text-center text-sm text-muted">this card isn&apos;t in your box anymore.</p>;
-  return <IdeaForm key={loaded.idea.id} initial={loaded.idea} initialPhotoUrl={loaded.url} />;
+  // a fresh form whenever the saved card changes
+  return <IdeaForm key={`${loaded.idea.id}-${loaded.idea.updated_at}`} initial={loaded.idea} initialPhotoUrl={loaded.url} />;
 }

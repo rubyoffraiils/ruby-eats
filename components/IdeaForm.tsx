@@ -22,7 +22,7 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
   const [preview, setPreview] = useState<string | undefined>(initialPhotoUrl);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [pulled, setPulled] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | false>(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -32,6 +32,25 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
       if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
     };
   }, [preview]);
+
+  /** Back to a blank card (or the saved values when editing). Screens stay alive between visits, so this matters. */
+  function reset() {
+    setName(initial?.name ?? "");
+    setIcon(initial?.icon ?? "onigiri");
+    setStatus(initial?.status ?? "made");
+    setIngredients(initial?.ingredients ?? []);
+    setDraft("");
+    setRecipe(initial?.recipe ?? "");
+    setNote(initial?.note ?? "");
+    setSourceUrl(initial?.source_url ?? "");
+    setPhoto(null);
+    setPreview(initialPhotoUrl);
+    setRemovePhoto(false);
+    setPulled([]);
+    setBusy(false);
+    setError(null);
+    if (fileInput.current) fileInput.current.value = "";
+  }
 
   function choosePhoto(file: File | undefined) {
     if (!file) return;
@@ -81,14 +100,15 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
       setError("give it a name first");
       return;
     }
-    setBusy(true);
+    setBusy("saving…");
     setError(null);
     try {
       const finalIngredients = draft.trim() ? addTags(ingredients, draft) : ingredients;
       const id = await saveIdea(
         { name, icon, status, ingredients: finalIngredients, note, recipe, source_url: sourceUrl },
-        { id: initial?.id, photo, removePhoto, oldPhotoPath: initial?.photo_path ?? null },
+        { id: initial?.id, photo, removePhoto, oldPhotoPath: initial?.photo_path ?? null, onStep: setBusy },
       );
+      reset();
       router.push(`/idea/${id}`);
     } catch (err) {
       setError(errorText(err));
@@ -100,7 +120,11 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
     <main className="mx-auto max-w-md px-[22px] pt-5 pb-10">
       <form onSubmit={submit} className="flex flex-col gap-[18px]">
         <div className="flex h-11 items-center justify-between">
-          <Link href={initial ? `/idea/${initial.id}` : "/"} className="flex min-h-11 items-center text-[15px] font-semibold">
+          <Link
+            href={initial ? `/idea/${initial.id}` : "/"}
+            onClick={reset}
+            className="flex min-h-11 items-center text-[15px] font-semibold"
+          >
             cancel
           </Link>
           <span className="text-[19px] font-bold">{initial ? "edit idea" : "new idea"}</span>
@@ -215,7 +239,6 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onDraftKey}
-              onBlur={commitDraft}
               placeholder="+ add"
               aria-label="Add an ingredient"
               enterKeyHint="enter"
@@ -268,10 +291,10 @@ export function IdeaForm({ initial, initialPhotoUrl }: { initial?: Idea; initial
 
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy !== false}
           className="h-[52px] rounded-2xl border-[1.3px] border-ink bg-pink text-base font-bold disabled:opacity-60"
         >
-          {busy ? "saving…" : "save"}
+          {busy || "save"}
         </button>
       </form>
     </main>

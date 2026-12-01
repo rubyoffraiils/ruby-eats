@@ -27,12 +27,24 @@ function containsPhrase(hay: string, needle: string): boolean {
   return ` ${hay} `.includes(` ${needle} `);
 }
 
-/** Does this ingredient match what was typed in the search box? ("bread" matches "rye bread") */
+/**
+ * Does this ingredient match what was typed in the search box?
+ * Whole words always match ("bread" → "rye bread"). A half-typed word matches only when it's
+ * nearly finished ("tun" → "tuna"), so "egg" doesn't pull up "eggplant".
+ */
 export function matchesQuery(ingredient: string, query: string): boolean {
   const q = normalize(query);
   const ing = normalize(ingredient);
   if (!q) return false;
-  return containsPhrase(ing, q) || ing.startsWith(q);
+  if (containsPhrase(ing, q)) return true;
+  const hay = ` ${ing}`;
+  let at = hay.indexOf(` ${q}`);
+  while (at !== -1) {
+    const rest = hay.slice(at + 1 + q.length).split(" ")[0];
+    if (q.length >= 3 && rest.length <= 3) return true;
+    at = hay.indexOf(` ${q}`, at + 1);
+  }
+  return false;
 }
 
 /** Split the search box into separate ingredients: "tuna, rice" → ["tuna", "rice"] */
@@ -79,7 +91,7 @@ const UNITS = new Set([
   "ounces", "lb", "lbs", "pound", "pounds", "can", "cans", "tin", "tins", "jar", "jars", "clove", "cloves",
   "slice", "slices", "pinch", "pinches", "handful", "handfuls", "bunch", "bunches", "piece", "pieces",
   "package", "packages", "pkg", "stick", "sticks", "dash", "dashes", "sprig", "sprigs", "sheet", "sheets",
-  "bag", "bags", "box", "boxes", "bottle", "bottles", "drizzle", "splash", "head", "heads", "stalk",
+  "bag", "bags", "box", "boxes", "block", "blocks", "cube", "cubes", "fillet", "fillets", "strip", "strips", "bottle", "bottles", "drizzle", "splash", "head", "heads", "stalk",
   "stalks", "scoop", "scoops", "x", "of", "a", "an",
 ]);
 
