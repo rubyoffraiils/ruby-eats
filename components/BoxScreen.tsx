@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { BottomNav } from "@/components/BottomNav";
 import { tintFor } from "@/components/FoodIcon";
@@ -10,6 +11,7 @@ import { useKitchen } from "@/lib/useIdeas";
 
 /** "my recipe box": every folder as a little card with a tab, plus a card to make a new one. */
 export function BoxScreen() {
+  const router = useRouter();
   const { ideas, urls, folders, loading, error, reload } = useKitchen();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
@@ -33,10 +35,12 @@ export function BoxScreen() {
     setBusy(true);
     setFormError(null);
     try {
-      await createFolder(draft);
+      const folder = await createFolder(draft);
       setDraft("");
       setAdding(false);
-      await reload();
+      void reload();
+      // straight into picking what goes in it
+      router.push(`/box/${folder.id}?add=1`);
     } catch (err) {
       setFormError(errorText(err));
     } finally {

@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { ShelfMap } from "@/lib/shelves";
 import type { Folder, Idea, IdeaInput } from "@/lib/types";
 
 const BUCKET = "photos";
@@ -169,18 +170,31 @@ export async function deleteIdea(idea: Idea): Promise<void> {
   if (idea.photo_path) await supabase().storage.from(BUCKET).remove([idea.photo_path]);
 }
 
-export async function getPantry(): Promise<string[]> {
-  const { data, error } = await supabase().from("pantry").select("items").maybeSingle();
+export type Pantry = { items: string[]; shelves: ShelfMap };
+
+export async function getPantry(): Promise<Pantry> {
+  // "*" so an older database without the shelves column still loads
+  const { data, error } = await supabase().from("pantry").select("*").maybeSingle();
   if (error) throw error;
-  return (data?.items as string[] | undefined) ?? [];
+  return {
+    items: (data?.items as string[] | undefined) ?? [],
+    shelves: (data?.shelves as ShelfMap | null | undefined) ?? {},
+  };
 }
 
-export async function savePantry(items: string[]): Promise<void> {
+export async function savePantry(items: string[], shelves: ShelfMap): Promise<void> {
   const uid = await userId();
-  const { error } = await supabase()
-    .from("pantry")
-    .upsert({ user_id: uid, items, updated_at: new Date().toISOString() });
-  if (error) throw error;
+  const { error } = await withTimeout(
+    supabase().from("pantry").upsert({ user_id: uid, items, shelves, updated_at: new Date().toISOString() }),
+    20_000,
+    "Saving your pantry",
+  );
+  if (error) {
+    if (/shelves/.test(error.message)) {
+      throw new Error("the pantry needs one more setup step: run supabase/shelves.sql in Supabase.");
+    }
+    throw error;
+  }
 }
 
 // ── folders ──────────────────────────────────────────────────────────────────
@@ -225,6 +239,24 @@ export async function deleteFolder(id: string, ideas: Idea[]): Promise<void> {
   }
   const { error } = await supabase().from("folders").delete().eq("id", id);
   if (error) throw error;
+}
+
+/** Makes the folder hold exactly the ticked recipes. Doesn't touch updated_at, so nothing jumps around on home. */
+export async function fileInFolder(folderId: string, ideas: Idea[], ticked: Set<string>): Promise<void> {
+  const changes = ideas.flatMap((idea) => {
+    const inside = idea.folder_ids.includes(folderId);
+    const want = ticked.has(idea.id);
+    if (inside === want) return [];
+    const folder_ids = want ? [...idea.folder_ids, folderId] : idea.folder_ids.filter((f) => f !== folderId);
+    return [{ id: idea.id, folder_ids }];
+  });
+  const results = await withTimeout(
+    Promise.all(changes.map((c) => supabase().from("ideas").update({ folder_ids: c.folder_ids }).eq("id", c.id))),
+    20_000,
+    "Saving the folder",
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw failed.error;
 }
 
 export function errorText(err: unknown): string {

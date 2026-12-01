@@ -4,18 +4,21 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BottomNav } from "@/components/BottomNav";
 import { TabRow } from "@/components/TabRow";
-import { IdeaRow } from "@/components/IdeaRow";
+import { IdeaCard, IdeaRow } from "@/components/IdeaRow";
 import { signOut } from "@/components/AuthGate";
 import { matchesQuery, splitQuery } from "@/lib/ingredients";
+import { recall, remember } from "@/lib/remember";
 import { useKitchen } from "@/lib/useIdeas";
 
 type Filter = "all" | "made" | "try";
+type View = "list" | "grid";
 
 export function HomeScreen() {
   const { ideas, urls, folders, loading, error } = useKitchen();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [folder, setFolder] = useState("all");
+  const [view, setView] = useState<View>(() => (recall<View>("home-view", "list") === "grid" ? "grid" : "list"));
   // a folder deleted somewhere else falls back to "all"
   const activeFolder = folder === "all" || folders.some((f) => f.id === folder) ? folder : "all";
   const folderName = folders.find((f) => f.id === activeFolder)?.name;
@@ -81,11 +84,32 @@ export function HomeScreen() {
 
       <TabRow folders={folders} ideas={ideas} selected={activeFolder} onSelect={setFolder} />
 
-      <div className="mt-2 flex gap-[18px] text-[15px]">
-        <span className="underline-mark flex min-h-10 items-center font-bold">by ingredient</span>
-        <Link href="/pantry" className="flex min-h-10 items-center font-semibold text-muted">
-          from my pantry
-        </Link>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <div className="flex gap-[18px] text-[15px]">
+          <span className="underline-mark flex min-h-10 items-center font-bold">by ingredient</span>
+          <Link href="/pantry" className="flex min-h-10 items-center font-semibold text-muted">
+            from my pantry
+          </Link>
+        </div>
+        <div className="flex flex-none overflow-hidden rounded-[10px] border-[1.3px] border-ink" role="group" aria-label="View">
+          {(["list", "grid"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => {
+                setView(v);
+                remember("home-view", v);
+              }}
+              aria-pressed={view === v}
+              aria-label={v === "list" ? "List view" : "Gallery view"}
+              className={`flex h-[30px] w-[34px] items-center justify-center ${v === "grid" ? "border-l-[1.3px] border-ink" : ""} ${
+                view === v ? "bg-pink" : "opacity-45"
+              }`}
+            >
+              {v === "list" ? <ListIcon /> : <GridIcon />}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="mt-3.5 flex items-center justify-between gap-3">
@@ -130,9 +154,17 @@ export function HomeScreen() {
             body="maybe it's time for a new one?"
           />
         ) : (
-          results.map((idea) => (
-            <IdeaRow key={idea.id} idea={idea} url={idea.photo_path ? urls[idea.photo_path] : undefined} highlight={highlight} />
-          ))
+          view === "grid" ? (
+            <div className="grid grid-cols-2 gap-3 pt-3">
+              {results.map((idea) => (
+                <IdeaCard key={idea.id} idea={idea} url={idea.photo_path ? urls[idea.photo_path] : undefined} />
+              ))}
+            </div>
+          ) : (
+            results.map((idea) => (
+              <IdeaRow key={idea.id} idea={idea} url={idea.photo_path ? urls[idea.photo_path] : undefined} highlight={highlight} />
+            ))
+          )
         )}
       </div>
 
@@ -150,5 +182,27 @@ function Empty({ title, body }: { title: string; body: string }) {
         add an idea
       </Link>
     </div>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx="4.5" cy="6" r="1.2" fill="var(--ink)" />
+      <circle cx="4.5" cy="12" r="1.2" fill="var(--ink)" />
+      <circle cx="4.5" cy="18" r="1.2" fill="var(--ink)" />
+    </svg>
+  );
+}
+
+function GridIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="4" width="7" height="7" rx="2" />
+      <rect x="13" y="4" width="7" height="7" rx="2" />
+      <rect x="4" y="13" width="7" height="7" rx="2" />
+      <rect x="13" y="13" width="7" height="7" rx="2" />
+    </svg>
   );
 }

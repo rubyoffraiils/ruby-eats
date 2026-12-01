@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BottomNav } from "@/components/BottomNav";
+import { FolderPicker } from "@/components/FolderPicker";
 import { tintFor } from "@/components/FoodIcon";
 import { IdeaRow } from "@/components/IdeaRow";
 import { deleteFolder, errorText, renameFolder } from "@/lib/data";
@@ -13,11 +14,19 @@ import { useKitchen } from "@/lib/useIdeas";
 export function BoxTab() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const params = useSearchParams();
   const { ideas, urls, folders, loading, error, reload } = useKitchen();
   const [mode, setMode] = useState<"idle" | "rename" | "delete">("idle");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // a brand-new folder opens straight into "add recipes"
+  const [picking, setPicking] = useState(() => params.get("add") === "1");
+
+  function closePicker() {
+    setPicking(false);
+    if (params.get("add")) router.replace(`/box/${id}`);
+  }
 
   const folder = folders.find((f) => f.id === id);
   const items = ideas.filter((i) => i.folder_ids.includes(id));
@@ -117,6 +126,16 @@ export function BoxTab() {
                 <button
                   type="button"
                   onClick={() => {
+                    setPicking(true);
+                    setActionError(null);
+                  }}
+                  className="min-h-8 underline"
+                >
+                  + add recipes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setDraft(folder.name);
                     setMode("rename");
                     setActionError(null);
@@ -144,10 +163,14 @@ export function BoxTab() {
             {items.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-10 text-center">
                 <p className="text-base font-bold">nothing filed under {folder.name} yet</p>
-                <p className="text-sm text-muted">open a recipe, tap edit, and file it here.</p>
-                <Link href="/new" className="mt-2 rounded-2xl border-[1.3px] border-ink bg-pink px-5 py-3 text-[15px] font-bold">
-                  add a recipe
-                </Link>
+                <p className="text-sm text-muted">pick from the recipes you already have.</p>
+                <button
+                  type="button"
+                  onClick={() => setPicking(true)}
+                  className="mt-2 rounded-2xl border-[1.3px] border-ink bg-pink px-5 py-3 text-[15px] font-bold"
+                >
+                  add recipes
+                </button>
               </div>
             ) : (
               items.map((idea) => (
@@ -156,6 +179,10 @@ export function BoxTab() {
             )}
           </div>
         </>
+      )}
+
+      {picking && folder && (
+        <FolderPicker folder={folder} folders={folders} ideas={ideas} urls={urls} onClose={closePicker} onSaved={reload} />
       )}
 
       <BottomNav />

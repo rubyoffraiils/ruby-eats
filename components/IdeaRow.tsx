@@ -60,3 +60,28 @@ export function IdeaRow({
     </Link>
   );
 }
+
+/** Gallery card: big picture on top, name and status underneath. */
+export function IdeaCard({ idea, url }: { idea: Idea; url?: string }) {
+  return (
+    <Link href={`/idea/${idea.id}`} className="block overflow-hidden rounded-2xl border-[1.3px] border-ink bg-paper">
+      <span
+        className="flex aspect-[5/4] items-center justify-center overflow-hidden border-b-[1.3px] border-ink"
+        style={{ background: url ? "var(--paper)" : tintFor(idea.id) }}
+      >
+        {url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- signed Supabase links change hourly
+          <img src={url} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <FoodIcon name={idea.icon} size={64} />
+        )}
+      </span>
+      <span className="block px-2.5 pb-2.5 pt-2">
+        <span className="block truncate text-[15px] font-bold">{idea.name}</span>
+        <span className={`block text-xs font-semibold ${idea.status === "made" ? "text-good" : "text-muted"}`}>
+          {statusLabel(idea)}
+        </span>
+      </span>
+    </Link>
+  );
+}

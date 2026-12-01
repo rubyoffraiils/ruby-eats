@@ -22,7 +22,7 @@ export function normalize(text: string): string {
 }
 
 /** True when every word of `needle` appears, in order, as whole words inside `hay`. */
-function containsPhrase(hay: string, needle: string): boolean {
+export function containsPhrase(hay: string, needle: string): boolean {
   if (!needle) return false;
   return ` ${hay} `.includes(` ${needle} `);
 }

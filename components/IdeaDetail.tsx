@@ -24,11 +24,11 @@ export function IdeaDetail() {
     let cancelled = false;
     (async () => {
       try {
-        const [found, items, folderList] = await Promise.all([getIdea(id), getPantry(), listFolders()]);
+        const [found, kitchen, folderList] = await Promise.all([getIdea(id), getPantry(), listFolders()]);
         const urls = found?.photo_path ? await photoUrls([found.photo_path]) : {};
         if (cancelled) return;
         setIdea(found);
-        setPantry(items);
+        setPantry(kitchen.items);
         setFolders(folderList);
         setPhoto(found?.photo_path ? urls[found.photo_path] : undefined);
       } catch (err) {
