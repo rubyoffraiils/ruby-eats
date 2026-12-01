@@ -1,6 +1,6 @@
 # ruby eats 🍙
 
-ok ruby figure out what to eat
+i made this so i would stop ordering takeout
 
 <p align="center">
   <img src="docs/screens.png" alt="ruby eats: search by ingredient, pantry, idea card and new idea screens" width="100%">
