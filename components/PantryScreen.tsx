@@ -5,15 +5,15 @@ import { BottomNav } from "@/components/BottomNav";
 import { IdeaRow } from "@/components/IdeaRow";
 import { errorText, savePantry } from "@/lib/data";
 import { ALWAYS_HAVE, cleanTag, missingFrom, normalize } from "@/lib/ingredients";
-import { recall, remember } from "@/lib/remember";
 import { SHELVES, shelfOf, tidyShelves, type ShelfKey, type ShelfMap } from "@/lib/shelves";
 import { useKitchen } from "@/lib/useIdeas";
 
 export function PantryScreen() {
   const { ideas, urls, pantry, shelves, setPantry, loading, error } = useKitchen();
-  const [adding, setAdding] = useState<ShelfKey | null>(null);
+  // the shelf you've opened up big (one at a time)
+  const [big, setBig] = useState<ShelfKey | null>(null);
+  const [typeNow, setTypeNow] = useState(false);
   const [draft, setDraft] = useState("");
-  const [shut, setShut] = useState<ShelfKey[]>(() => recall<ShelfKey[]>("shut-shelves", []));
   const [saveError, setSaveError] = useState<string | null>(null);
   const saving = useRef(Promise.resolve());
 
@@ -54,16 +54,11 @@ export function PantryScreen() {
     setDraft("");
   }
 
-  function closeAdder() {
-    if (adding && draft.trim()) addTo(adding, draft);
+  function open(shelf: ShelfKey | null, thenType = false) {
+    if (big && draft.trim()) addTo(big, draft);
     setDraft("");
-    setAdding(null);
-  }
-
-  function toggle(shelf: ShelfKey) {
-    const next = shut.includes(shelf) ? shut.filter((s) => s !== shelf) : [...shut, shelf];
-    setShut(next);
-    remember("shut-shelves", next);
+    setBig(shelf);
+    setTypeNow(thenType);
   }
 
   const onShelf = useMemo(() => {
@@ -98,18 +93,17 @@ export function PantryScreen() {
       <div className="mt-4 overflow-hidden rounded-[18px] border-[1.3px] border-ink bg-paper">
         {SHELVES.map((shelf) => {
           const items = onShelf[shelf.key];
-          const open = !shut.includes(shelf.key);
+          const isBig = big === shelf.key;
           return (
-            <div key={shelf.key}>
+            <div key={shelf.key} className={isBig ? "bg-bg" : ""}>
               <button
                 type="button"
-                onClick={() => toggle(shelf.key)}
-                aria-expanded={open}
-                className="flex min-h-9 w-full items-center gap-2 px-3 pt-1.5 text-left text-xs font-bold text-muted"
+                onClick={() => open(isBig ? null : shelf.key)}
+                aria-expanded={isBig}
+                className={`flex w-full items-center gap-2 px-3 text-left font-bold ${isBig ? "min-h-11 pt-2 text-[15px]" : "min-h-9 pt-1.5 text-xs text-muted"}`}
               >
-                <span className="flex-none tracking-[.3px]">{shelf.name}</span>
-                <span className="min-w-0 flex-1 truncate font-medium">{!open && items.join(" · ")}</span>
-                <span className="flex-none font-semibold">{items.length || ""}</span>
+                <span className="flex-1 tracking-[.3px]">{shelf.name}</span>
+                <span className="flex-none text-xs font-semibold text-muted">{isBig ? "done" : items.length || ""}</span>
                 <svg
                   width="11"
                   height="11"
@@ -119,60 +113,87 @@ export function PantryScreen() {
                   strokeWidth="2.6"
                   strokeLinecap="round"
                   aria-hidden="true"
-                  className={`flex-none transition-transform ${open ? "rotate-90" : ""}`}
+                  className={`flex-none transition-transform ${isBig ? "-rotate-90" : "rotate-90"}`}
                 >
                   <path d="M9 6l6 6-6 6" />
                 </svg>
               </button>
 
-              {open && (
-                <div className="flex items-end gap-[5px] overflow-x-auto px-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {items.map((item) => (
+              {isBig ? (
+                <>
+                  <form onSubmit={(e) => submit(e, shelf.key)} className="mx-3 mb-3 mt-1 flex h-11 items-center gap-2 rounded-[13px] border-[1.3px] border-ink bg-paper pl-3 pr-1.5">
+                    <input
+                      autoFocus={typeNow}
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      placeholder={`add to ${shelf.name}…`}
+                      aria-label={`Add to ${shelf.name}`}
+                      enterKeyHint="done"
+                      className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:font-medium placeholder:text-muted/70"
+                    />
                     <button
-                      key={item}
-                      type="button"
-                      onClick={() => takeOut(item)}
-                      aria-label={`Take out ${item}`}
-                      className="flex h-[30px] flex-none items-center whitespace-nowrap rounded-[11px_11px_3px_3px] border-[1.3px] border-b-0 border-ink px-[11px] text-[13px] font-semibold"
+                      type="submit"
+                      className="h-8 flex-none rounded-[10px] border-[1.3px] border-ink px-3 text-sm font-bold"
                       style={{ background: shelf.tint }}
                     >
-                      {item}
+                      add
                     </button>
-                  ))}
-                  {adding === shelf.key ? (
-                    <form
-                      onSubmit={(e) => submit(e, shelf.key)}
-                      className="flex h-[30px] flex-none items-center rounded-[11px_11px_3px_3px] border-[1.3px] border-b-0 border-ink bg-bg px-2.5"
-                    >
-                      <input
-                        autoFocus
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onBlur={closeAdder}
-                        onKeyDown={(e) => e.key === "Escape" && (setDraft(""), setAdding(null))}
-                        placeholder="add"
-                        aria-label={`Add to ${shelf.name}`}
-                        enterKeyHint="done"
-                        className="w-24 bg-transparent text-base font-semibold outline-none placeholder:font-medium placeholder:text-muted"
-                      />
-                    </form>
+                  </form>
+                  {items.length === 0 ? (
+                    <p className="px-3 pb-3 text-[13px] text-muted">nothing on this shelf yet.</p>
                   ) : (
+                    // every row of jars sits on its own plank
+                    <div
+                      className="flex flex-wrap gap-x-1.5 gap-y-[9px] px-3 pb-[9px]"
+                      style={{
+                        backgroundImage:
+                          "repeating-linear-gradient(to bottom, transparent 0 36px, var(--ink) 36px 37.3px, #e8d9c0 37.3px 43.7px, var(--ink) 43.7px 45px)",
+                      }}
+                    >
+                      {items.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => takeOut(item)}
+                          aria-label={`Take out ${item}`}
+                          className="flex h-9 flex-none items-center whitespace-nowrap rounded-[12px_12px_3px_3px] border-[1.3px] border-b-0 border-ink px-3.5 text-[15px] font-semibold"
+                          style={{ background: shelf.tint }}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {items.length === 0 && <div className="h-[7px] border-y-[1.3px] border-ink bg-[#e8d9c0]" />}
+                </>
+              ) : (
+                <>
+                  <div className="flex items-end gap-[5px] overflow-x-auto px-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {items.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => takeOut(item)}
+                        aria-label={`Take out ${item}`}
+                        className="flex h-[30px] flex-none items-center whitespace-nowrap rounded-[11px_11px_3px_3px] border-[1.3px] border-b-0 border-ink px-[11px] text-[13px] font-semibold"
+                        style={{ background: shelf.tint }}
+                      >
+                        {item}
+                      </button>
+                    ))}
                     <button
                       type="button"
-                      onClick={() => {
-                        setDraft("");
-                        setAdding(shelf.key);
-                      }}
+                      onClick={() => open(shelf.key, true)}
                       aria-label={`Add to ${shelf.name}`}
                       className="flex h-[30px] min-w-[34px] flex-none items-center justify-center rounded-[11px_11px_3px_3px] border-[1.3px] border-b-0 border-dashed border-ink px-2.5 text-[15px] font-semibold text-muted"
                     >
                       +
                     </button>
-                  )}
-                </div>
+                  </div>
+                  {/* the plank */}
+                  <div className="h-[7px] border-y-[1.3px] border-ink bg-[#e8d9c0]" />
+                </>
               )}
-              {/* the plank */}
-              <div className="h-[7px] border-y-[1.3px] border-ink bg-[#e8d9c0]" />
             </div>
           );
         })}
